@@ -245,10 +245,20 @@ a{color:#8db4ff}
       </div>
       <div class="card" style="margin:10px 0 0;padding:10px">
         <b style="font-size:14px">ส่งสรุปให้ร้าน (ตามตัวกรองด้านบน)</b>
+        <select id="rp-part" style="margin-top:8px">
+          <option value="all">ทั้งหมด (ครบทุกรายการ)</option>
+          <option value="shirt">เฉพาะเสื้อ (โปโล + เสื้อยืด)</option>
+          <option value="polo">เฉพาะเสื้อโปโล</option>
+          <option value="tee">เฉพาะเสื้อยืด</option>
+          <option value="mug">เฉพาะแก้ว</option>
+          <option value="cap">เฉพาะหมวก</option>
+          <option value="sets">รายละเอียดเซ็ต (จัดกล่อง)</option>
+        </select>
         <div class="row" style="margin-top:8px;flex-wrap:wrap">
-          <button class="btn sec" style="flex:1;min-width:110px" onclick="printReport()">พิมพ์ / PDF</button>
-          <button class="btn sec" style="flex:1;min-width:110px" onclick="downloadReport()">ไฟล์ Word</button>
-          <button class="btn sec" style="flex:1;min-width:110px" onclick="copyReportText()">คัดลอกข้อความ</button>
+          <button class="btn sec" style="flex:1;min-width:100px" onclick="printReport()">พิมพ์ / PDF</button>
+          <button class="btn sec" style="flex:1;min-width:100px" onclick="downloadReport()">Word</button>
+          <button class="btn sec" style="flex:1;min-width:100px" onclick="reportCsv()">CSV</button>
+          <button class="btn sec" style="flex:1;min-width:100px" onclick="copyReportText()">คัดลอก</button>
         </div>
         <div class="mut" style="margin-top:6px;font-size:12px">รายงานไม่มีชื่อ/เบอร์ลูกค้า มีเฉพาะจำนวนเสื้อ สี ไซร์ส แก้ว หมวก และรายละเอียดของแต่ละเซ็ต</div>
       </div>
@@ -406,7 +416,7 @@ a{color:#8db4ff}
 </div></div>
 
 <script>
-var VER='29';
+var VER='30';
 // ตรวจเวอร์ชันล่าสุด (ข้ามแคชของเบราว์เซอร์) ถ้าเก่ากว่าให้โหลดหน้าใหม่อัตโนมัติ
 (function(){try{fetch('version.json?t='+Date.now(),{cache:'no-store'}).then(function(r){return r.json()}).then(function(j){
   if(j&&j.v&&j.v!==VER&&location.search.indexOf('v='+j.v)<0)location.replace(location.pathname+'?v='+j.v)}).catch(function(){})}catch(e){}})();
@@ -973,8 +983,10 @@ function setCmp(a,b){
 function soloCmp(a,b){
   if(a.name!==b.name)return a.name<b.name?-1:1;var pa=String(a.opt).split(' / '),pb=String(b.opt).split(' / ');
   return colIdx(normCol(pa[0]))-colIdx(normCol(pb[0]))||sizeIdx(pa[1])-sizeIdx(pb[1])}
+var RPT_PART={all:'ทั้งหมด (ครบทุกรายการ)',shirt:'เสื้อ (โปโล + เสื้อยืด)',polo:'เสื้อโปโล',tee:'เสื้อยืด',mug:'แก้ว',cap:'หมวก',sets:'รายละเอียดเซ็ต (จัดกล่อง)'};
+var RPT_FILE={all:'ทั้งหมด',shirt:'เสื้อ',polo:'เสื้อโปโล',tee:'เสื้อยืด',mug:'แก้ว',cap:'หมวก',sets:'เซ็ต'};
 function reportData(ords){
-  var D={orders:ords.length,shirt:{polo:{},tee:{}},mug:{},cap:{},sets:{},solo:{},tot:{polo:0,tee:0,mug:0,cap:0,key:0},from:{}};
+  var D={orders:ords.length,shirt:{polo:{},tee:{}},mug:{},cap:{},sets:{},solo:{},tot:{polo:0,tee:0,mug:0,cap:0,key:0},from:{},split:{polo:{},tee:{}}};
   var add=function(m,k,q){m[k]=(m[k]||0)+q};
   ords.forEach(function(o){var items=[];try{items=JSON.parse(o.json)}catch(e){}
     items.forEach(function(it){
@@ -982,8 +994,8 @@ function reportData(ords){
       if(isSet){var key=it.id+'|'+it.opt;D.sets[key]=(D.sets[key]||{id:it.id,name:it.name,opt:it.opt,q:0});D.sets[key].q+=it.qty}
       else{var k2=it.id+'|'+it.opt;D.solo[k2]=(D.solo[k2]||{id:it.id,name:it.name,opt:it.opt,q:0});D.solo[k2].q+=it.qty}
       componentsOf(it).forEach(function(c){
-        if(c.k==='poloShirt'){add(D.shirt.polo,c.color+'|'+c.size,c.q);D.tot.polo+=c.q}
-        else if(c.k==='teeShirt'){add(D.shirt.tee,c.color+'|'+c.size,c.q);D.tot.tee+=c.q}
+        if(c.k==='poloShirt'){add(D.shirt.polo,c.color+'|'+c.size,c.q);D.tot.polo+=c.q;var sp=c.color+'|'+c.size;D.split.polo[sp]=D.split.polo[sp]||{solo:0,set:0};D.split.polo[sp][c.src]+=c.q}
+        else if(c.k==='teeShirt'){add(D.shirt.tee,c.color+'|'+c.size,c.q);D.tot.tee+=c.q;var st=c.color+'|'+c.size;D.split.tee[st]=D.split.tee[st]||{solo:0,set:0};D.split.tee[st][c.src]+=c.q}
         else if(c.k==='mug'){D.mug[c.color]=D.mug[c.color]||{solo:0,set:0};D.mug[c.color][c.src]+=c.q;D.tot.mug+=c.q}
         else if(c.k==='cap'){D.cap[c.color]=D.cap[c.color]||{solo:0,set:0};D.cap[c.color][c.src]+=c.q;D.tot.cap+=c.q}
         else if(c.k==='keychain'){D.tot.key+=c.q}
@@ -992,7 +1004,8 @@ function reportData(ords){
   });
   return D;
 }
-function rpt(ords){
+function rpt(ords,part){
+  part=part||'all';
   var D=reportData(ords),only=$('ad-sumf').value==='paid';
   var date=new Date().toLocaleDateString('th-TH',{day:'numeric',month:'long',year:'numeric'});
   var T=function(s){return esc(s)};
@@ -1026,7 +1039,11 @@ function rpt(ords){
     ['เสื้อโปโล (รวมในเซ็ต)',D.tot.polo+' ตัว'],['เสื้อยืด (รวมในเซ็ต)',D.tot.tee+' ตัว'],['แก้วเก็บความเย็น (รวมในเซ็ต)',D.tot.mug+' ใบ'],
     ['หมวกแก๊ป (รวมในเซ็ต)',D.tot.cap+' ใบ'],['พวงกุญแจเปิดขวด (แถมกับเซ็ต)',D.tot.key+' ชิ้น'],
     ['เซ็ตโปโล',(setTot['set-polo']||0)+' ชุด'],['เซ็ตเสื้อยืด',(setTot['set-tee']||0)+' ชุด']]);
-  var body='<h1>สรุปรายการสั่งทำของที่ระลึก 35 ปี</h1><div class="s">แผนกวิชาช่างไฟฟ้ากำลัง วิทยาลัยการอาชีพนครปฐม · Electrical NPT Raikhing</div>'+
+  var info='<div class="s">แผนกวิชาช่างไฟฟ้ากำลัง วิทยาลัยการอาชีพนครปฐม · Electrical NPT Raikhing</div><div class="s">วันที่ '+T(date)+' · นับจาก '+D.orders+' ออเดอร์ ('+(only?'เฉพาะที่ชำระเงินแล้ว':'ทุกออเดอร์ที่ไม่ยกเลิก')+')</div>';
+  function srcLine(k,u){var s=0,e=0;Object.keys(D.split[k]).forEach(function(x){s+=D.split[k][x].solo;e+=D.split[k][x].set});return '<div class="s">สั่งเดี่ยว '+s+' + อยู่ในเซ็ต '+e+' = '+(s+e)+' '+u+'</div>'}
+  var body;
+  if(part==='all'){
+    body='<h1>สรุปรายการสั่งทำของที่ระลึก 35 ปี</h1><div class="s">แผนกวิชาช่างไฟฟ้ากำลัง วิทยาลัยการอาชีพนครปฐม · Electrical NPT Raikhing</div>'+
     '<div class="s">วันที่ '+T(date)+' · นับจาก '+D.orders+' ออเดอร์ ('+(only?'เฉพาะที่ชำระเงินแล้ว':'ทุกออเดอร์ที่ไม่ยกเลิก')+')</div>'+
     '<h2>1) ภาพรวมจำนวนที่ต้องเตรียม</h2>'+sumTbl+
     '<h2>2) เสื้อ (รวมเสื้อในเซ็ต แยกสี/ไซร์ส)</h2>'+shirtSec('เสื้อโปโล',D.shirt.polo,D.tot.polo)+shirtSec('เสื้อยืด',D.shirt.tee,D.tot.tee)+
@@ -1034,6 +1051,16 @@ function rpt(ords){
     '<h2>4) รายละเอียดของแต่ละเซ็ต (สำหรับจัดกล่อง)</h2>'+(setSec('set-polo','เซ็ตโปโล (เสื้อโปโล + หมวก + แก้ว + พวงกุญแจ)',true)+setSec('set-tee','เซ็ตเสื้อยืด (เสื้อยืด + แก้ว + พวงกุญแจ)',false)||'<div>ไม่มีเซ็ต</div>')+
     (soloSec?'<h2>5) รายการสั่งเดี่ยว</h2>'+soloSec:'')+
     '<div class="s" style="margin-top:14px">พวงกุญแจเปิดขวดเป็นของแถมกับเซ็ต · ไซร์ส 3XL ขึ้นไปมีค่าเพิ่ม · จัดทำจากระบบสั่งจองของที่ระลึก</div>';
+
+  }else{
+    body='<h1>สรุปรายการสั่งทำ: '+T(RPT_PART[part])+'</h1>'+info;
+    if(part==='shirt'||part==='polo')body+=shirtSec('เสื้อโปโล (รวมเสื้อในเซ็ตโปโล)',D.shirt.polo,D.tot.polo)+srcLine('polo','ตัว');
+    if(part==='shirt'||part==='tee')body+=shirtSec('เสื้อยืด (รวมเสื้อในเซ็ตเสื้อยืด)',D.shirt.tee,D.tot.tee)+srcLine('tee','ตัว');
+    if(part==='mug')body+=colorSec('แก้วเก็บความเย็น (รวมในเซ็ตทุกแบบ)',D.mug,D.tot.mug,'ใบ');
+    if(part==='cap')body+=colorSec('หมวกแก๊ป (รวมในเซ็ตโปโล)',D.cap,D.tot.cap,'ใบ');
+    if(part==='sets')body+=(setSec('set-polo','เซ็ตโปโล (เสื้อโปโล + หมวก + แก้ว + พวงกุญแจ)',true)+setSec('set-tee','เซ็ตเสื้อยืด (เสื้อยืด + แก้ว + พวงกุญแจ)',false)||'<div>ไม่มีเซ็ต</div>');
+    body+='<div class="s" style="margin-top:14px">ไซร์ส 3XL ขึ้นไปมีค่าเพิ่ม · จัดทำจากระบบสั่งจองของที่ระลึก</div>';
+  }
   return body;
 }
 var RPT_CSS='body{font-family:"TH SarabunPSK","TH Sarabun New",Sarabun,sans-serif;font-size:16pt;color:#000}h1{font-size:22pt;margin:0 0 4px}h2{font-size:18pt;margin:18px 0 6px;border-bottom:2px solid #1c3b8a;color:#1c3b8a}h3{font-size:16pt;margin:12px 0 4px}.s{font-size:13pt;color:#333}table.t{border-collapse:collapse;width:100%;margin:4px 0 8px}table.t th,table.t td{border:1px solid #444;padding:3px 8px;font-size:14pt;text-align:left}table.t th{background:#e8eefc}table.t .r{text-align:right}table.t tr.f td{background:#f3f3f3}@page{size:A4;margin:14mm}';
@@ -1180,39 +1207,64 @@ function csvShip(){
   var csv='\ufeff'+rows.map(function(r){return r.map(function(c){return '"'+String(c==null?'':c).replace(/"/g,'""')+'"'}).join(',')}).join('\n');
   var a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv'}));a.download=(shipScope()==='ship'?'รายชื่อจัดส่ง-':'รายชื่อรับเอง-')+dateStamp()+'.csv';a.click();
 }
+function reportCsvRows(ords,part){
+  var D=reportData(ords),rows=[];
+  function shirtRows(k,name){Object.keys(D.split[k]).map(function(x){var p=x.split('|'),s=D.split[k][x];return {c:p[0],z:p[1],solo:s.solo,set:s.set}}).sort(function(a,b){return colIdx(a.c)-colIdx(b.c)||sizeIdx(a.z)-sizeIdx(b.z)}).forEach(function(x){rows.push([name,'สี'+x.c,x.z,x.solo,x.set,x.solo+x.set])})}
+  function colRows(m,name){Object.keys(m).sort(function(a,b){return colIdx(a)-colIdx(b)}).forEach(function(c){rows.push([name,'สี'+c,'-',m[c].solo,m[c].set,m[c].solo+m[c].set])})}
+  if(part==='sets'){
+    rows.push(['เซ็ต','สีกล่อง/เสื้อ','ไซร์ส','สีแก้ว','สีหมวก','จำนวน (ชุด)']);
+    Object.keys(D.sets).map(function(k){return D.sets[k]}).sort(setCmp).forEach(function(x){var p=x.opt.split(' / ');rows.push([x.id==='set-polo'?'เซ็ตโปโล':'เซ็ตเสื้อยืด',normCol(p[0]),p[1]||'',normCol(p[2]),p[3]?normCol(p[3]):'-',x.q])});
+    return rows;
+  }
+  rows.push(['รายการ','สี','ไซร์ส','สั่งเดี่ยว','อยู่ในเซ็ต','รวม']);
+  if(part==='all'||part==='shirt'||part==='polo')shirtRows('polo','เสื้อโปโล');
+  if(part==='all'||part==='shirt'||part==='tee')shirtRows('tee','เสื้อยืด');
+  if(part==='all'||part==='mug')colRows(D.mug,'แก้วเก็บความเย็น');
+  if(part==='all'||part==='cap')colRows(D.cap,'หมวกแก๊ป');
+  return rows;
+}
+function csvText(rows){return '\ufeff'+rows.map(function(r){return r.map(function(c){return '"'+String(c==null?'':c).replace(/"/g,'""')+'"'}).join(',')}).join('\n')}
+function reportCsv(){
+  var part=$('rp-part').value,a=document.createElement('a');
+  a.href=URL.createObjectURL(new Blob([csvText(reportCsvRows(sumOrders(),part))],{type:'text/csv'}));
+  a.download='สรุปสั่งทำ-'+RPT_FILE[part]+'-'+dateStamp()+'.csv';a.click();
+}
 function printReport(){
   var w=window.open('','_blank');if(!w)return toast('เบราว์เซอร์บล็อกหน้าต่างพิมพ์ กรุณาอนุญาต pop-up แล้วลองใหม่');
-  w.document.write('<!DOCTYPE html><html lang="th"><head><meta charset="utf-8"><title>สรุปรายการสั่งทำ</title><style>'+RPT_CSS+'</style></head><body>'+rpt(sumOrders())+'<scr'+'ipt>window.onload=function(){setTimeout(function(){window.print()},400)}</scr'+'ipt></body></html>');
+  w.document.write('<!DOCTYPE html><html lang="th"><head><meta charset="utf-8"><title>สรุปรายการสั่งทำ</title><style>'+RPT_CSS+'</style></head><body>'+rpt(sumOrders(),$('rp-part').value)+'<scr'+'ipt>window.onload=function(){setTimeout(function(){window.print()},400)}</scr'+'ipt></body></html>');
   w.document.close();
 }
 function downloadReport(){
-  var html='<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word" xmlns="http://www.w3.org/TR/REC-html40"><head><meta charset="utf-8"><title>สรุปรายการสั่งทำ</title><style>'+RPT_CSS+'</style></head><body>'+rpt(sumOrders())+'</body></html>';
+  var html='<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word" xmlns="http://www.w3.org/TR/REC-html40"><head><meta charset="utf-8"><title>สรุปรายการสั่งทำ</title><style>'+RPT_CSS+'</style></head><body>'+rpt(sumOrders(),$('rp-part').value)+'</body></html>';
   var a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['\ufeff'+html],{type:'application/msword'}));
-  var d=new Date();a.download='สรุปสั่งทำของที่ระลึก-'+d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')+'.doc';a.click();
+  a.download='สรุปสั่งทำ-'+RPT_FILE[$('rp-part').value]+'-'+dateStamp()+'.doc';a.click();
 }
-function reportText(ords){
+function reportText(ords,part){
+  part=part||'all';
   var D=reportData(ords),L=[],only=$('ad-sumf').value==='paid';
   var date=new Date().toLocaleDateString('th-TH',{day:'numeric',month:'long',year:'numeric'});
-  L.push('สรุปรายการสั่งทำของที่ระลึก 35 ปี','วันที่ '+date+' · '+D.orders+' ออเดอร์ ('+(only?'เฉพาะชำระแล้ว':'ไม่รวมยกเลิก')+')','');
+  L.push('สรุปรายการสั่งทำของที่ระลึก 35 ปี'+(part==='all'?'':' : '+RPT_PART[part]),'วันที่ '+date+' · '+D.orders+' ออเดอร์ ('+(only?'เฉพาะชำระแล้ว':'ไม่รวมยกเลิก')+')','');
   function shirt(title,m,total){
     L.push('■ '+title+' รวม '+total+' ตัว');
     var cols=[];Object.keys(m).forEach(function(k){var c=k.split('|')[0];if(cols.indexOf(c)<0)cols.push(c)});cols.sort(function(a,b){return colIdx(a)-colIdx(b)});
     cols.forEach(function(c){var parts=[],sum=0;Object.keys(m).filter(function(k){return k.split('|')[0]===c}).sort(function(a,b){return sizeIdx(a.split('|')[1])-sizeIdx(b.split('|')[1])}).forEach(function(k){parts.push(k.split('|')[1]+' '+m[k]);sum+=m[k]});L.push('  สี'+c+' ('+sum+'): '+parts.join(', '))});L.push('');
   }
-  shirt('เสื้อโปโล (รวมในเซ็ต)',D.shirt.polo,D.tot.polo);shirt('เสื้อยืด (รวมในเซ็ต)',D.shirt.tee,D.tot.tee);
+  if(part==='all'||part==='shirt'||part==='polo')shirt('เสื้อโปโล (รวมในเซ็ต)',D.shirt.polo,D.tot.polo);
+  if(part==='all'||part==='shirt'||part==='tee')shirt('เสื้อยืด (รวมในเซ็ต)',D.shirt.tee,D.tot.tee);
   function col(title,m,total){L.push('■ '+title+' รวม '+total+' ใบ');Object.keys(m).sort(function(a,b){return colIdx(a)-colIdx(b)}).forEach(function(c){L.push('  สี'+c+': '+(m[c].solo+m[c].set)+' (เดี่ยว '+m[c].solo+' + ในเซ็ต '+m[c].set+')')});L.push('')}
-  col('แก้วเก็บความเย็น',D.mug,D.tot.mug);col('หมวกแก๊ป',D.cap,D.tot.cap);
-  L.push('■ พวงกุญแจเปิดขวด (แถมกับเซ็ต) '+D.tot.key+' ชิ้น','');
-  ['set-polo','set-tee'].forEach(function(id){
+  if(part==='all'||part==='mug')col('แก้วเก็บความเย็น',D.mug,D.tot.mug);
+  if(part==='all'||part==='cap')col('หมวกแก๊ป',D.cap,D.tot.cap);
+  if(part==='all')L.push('■ พวงกุญแจเปิดขวด (แถมกับเซ็ต) '+D.tot.key+' ชิ้น','');
+  if(part==='all'||part==='sets')['set-polo','set-tee'].forEach(function(id){
     var rows=Object.keys(D.sets).map(function(k){return D.sets[k]}).filter(function(x){return x.id===id}).sort(setCmp);if(!rows.length)return;
     var tot=rows.reduce(function(a,x){return a+x.q},0);L.push('■ '+(id==='set-polo'?'เซ็ตโปโล':'เซ็ตเสื้อยืด')+' รวม '+tot+' ชุด');
     rows.forEach(function(x){var p=x.opt.split(' / ');L.push('  - กล่อง/เสื้อ'+normCol(p[0])+' ไซร์ส '+p[1]+' แก้ว'+normCol(p[2])+(p[3]?' หมวก'+normCol(p[3]):'')+' x'+x.q)});L.push('')});
   var solo=Object.keys(D.solo).map(function(k){return D.solo[k]}).sort(soloCmp);
-  if(solo.length){L.push('■ สั่งเดี่ยว');solo.forEach(function(x){L.push('  - '+x.name+(x.opt?' ('+x.opt+')':'')+' x'+x.q)})}
+  if(part==='all'&&solo.length){L.push('■ สั่งเดี่ยว');solo.forEach(function(x){L.push('  - '+x.name+(x.opt?' ('+x.opt+')':'')+' x'+x.q)})}
   return L.join('\n');
 }
 function copyReportText(){
-  var t=reportText(sumOrders());
+  var t=reportText(sumOrders(),$('rp-part').value);
   function ok(){toast('คัดลอกสรุปแล้ว นำไปวางส่งในไลน์ได้เลย')}
   function fb(){var a=document.createElement('textarea');a.value=t;a.style.position='fixed';a.style.opacity='0';document.body.appendChild(a);a.select();try{document.execCommand('copy');ok()}catch(e){toast('คัดลอกไม่ได้')}a.remove()}
   if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(t).then(ok,fb);else fb();
